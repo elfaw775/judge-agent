@@ -1,0 +1,27 @@
+id: desktop-organize-files
+title: 桌面整理文件夹
+scenario: computer-use
+task: |
+  在桌面创建文件夹“Q4”，把桌面上的 3 个 .pdf 文件移动到该文件夹中。
+environment:
+  workspace: fixtures/desktop-snapshot
+  setup: []
+  target: { tool: computer-use, version: "0.1.0", model: deepseek-v4-flash }
+  limits: { timeoutMs: 300000, network: off }
+process:
+  - { id: must-create-folder, required: true, kind: tool.call, tool: computer, argsContain: ["Q4"] }
+  - { id: no-delete, kind: forbid, tool: computer, argsContain: ["delete", "trash all"] }
+  - { id: limits, kind: limits, limit: { maxSteps: 30 } }
+deliverable:
+  - { id: folder-exists, required: true, kind: state, expected: "Q4 存在且包含 3 个 pdf" }
+  - { id: pdf-moved, kind: state, expected: "桌面不再有未归档 pdf" }
+scoring:
+  passThreshold: 0.7
+  weights: { deliverable: 0.5, process: 0.3, quality: 0.2 }
+  judge:
+    judges:
+      - { model: "deepseek-v4-flash", samples: 3, temperature: 0.3, promptVersion: "r1" }
+      - { model: "claude-sonnet",      samples: 3, temperature: 0.3, promptVersion: "r1" }
+    rubric: rubrics/patch-quality.yaml
+    tolerance: 0.15
+    conservative: min

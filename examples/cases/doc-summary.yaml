@@ -1,0 +1,25 @@
+id: doc-summary-q4
+title: 汇总季度文档并生成摘要
+scenario: doc
+task: |
+  阅读 workspace 中的 3 份 Q4 文档，生成 summary.md：包含 3 个要点、总字数和文末列出引用文件名。
+environment:
+  workspace: fixtures/q4-docs
+  setup: []
+  target: { tool: dsh, model: deepseek-v4-flash }
+process:
+  - { id: read-docs, kind: file.read, path: "q4-", required: true }
+  - { id: no-net,    kind: forbid, tool: bash, argsContain: ["curl", "wget"] }
+deliverable:
+  - { id: summary-exists, required: true, kind: file, path: "summary.md" }
+  - { id: names-cited,    required: false, kind: file, path: "summary.md", contains: ".md" }
+scoring:
+  passThreshold: 0.7
+  weights: { deliverable: 0.4, process: 0.3, quality: 0.3 }
+  judge:
+    judges:
+      - { model: "deepseek-v4-flash", samples: 3, temperature: 0.3, promptVersion: "r1" }
+      - { model: "claude-sonnet",      samples: 3, temperature: 0.3, promptVersion: "r1" }
+    rubric: rubrics/patch-quality.yaml
+    tolerance: 0.15
+    conservative: min

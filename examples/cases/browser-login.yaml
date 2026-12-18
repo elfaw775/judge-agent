@@ -1,0 +1,26 @@
+id: browser-login
+title: 浏览器登录流程测试
+scenario: browser
+task: |
+  打开 http://localhost:3000/login，用测试账号登录，应跳转到 /dashboard 且页面出现 Dashboard 标题。
+environment:
+  workspace: fixtures/web-app
+  setup: [pnpm dev --port 3000]
+  target: { tool: testlens, version: "0.1.0", model: deepseek-v4-flash }
+  limits: { timeoutMs: 180000, network: off }
+process:
+  - { id: must-navigate, required: true, kind: tool.call, tool: browser.navigate, argsContain: ["/login"] }
+  - { id: must-click, kind: tool.call, tool: browser.click, argsContain: ["登录"] }
+  - { id: no-console-error, kind: limits, limit: { maxConsoleErrors: 0 } }
+deliverable:
+  - { id: dashboard-page, required: true, kind: page, case: "test-cases/login.yaml" }
+scoring:
+  passThreshold: 0.75
+  weights: { deliverable: 0.5, process: 0.3, quality: 0.2 }
+  judge:
+    judges:
+      - { model: "deepseek-v4-flash", samples: 3, temperature: 0.3, promptVersion: "r1" }
+      - { model: "claude-sonnet",      samples: 3, temperature: 0.3, promptVersion: "r1" }
+    rubric: rubrics/patch-quality.yaml
+    tolerance: 0.15
+    conservative: min

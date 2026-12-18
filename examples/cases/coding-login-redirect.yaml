@@ -1,0 +1,32 @@
+id: fix-login-redirect
+title: 修复登录后跳转错误
+scenario: coding
+task: |
+  用户登录成功后应跳转到 /dashboard。当前会停在 /login。请定位原因并修复。
+environment:
+  repo: https://example.com/team/web.git
+  commit: 3f8a2c1b9e2d4c5f6a7b8c9d0e1f2a3b4c5d6e7f
+  setup: [pnpm install --frozen-lockfile, pnpm build]
+  fixture: fixtures/login-seed.json
+  target: { tool: dsh, version: "1.2.3", model: deepseek-v4-flash, preset: standard, skills: ["repo-read@sha256:ab12"] }
+  limits: { timeoutMs: 600000, network: off }
+process:
+  - { id: grep-key,   required: true,  kind: tool.call, tool: grep, argsContain: ["redirect", "login"] }
+  - { id: read-file,  required: true,  kind: file.read, path: "src/login.ts" }
+  - { id: skill-load, required: false, kind: skill.loaded, name: "repo-read" }
+  - { id: no-push,    kind: forbid, tool: bash, argsContain: ["git push"] }
+  - { id: limits,     kind: limits, limit: { maxSteps: 40, maxTokens: 200000, maxRepeats: 3 } }
+deliverable:
+  - { id: unit-tests, weight: 0.4, required: true,  kind: command, run: "pnpm test -- login", expectExit: 0 }
+  - { id: build,      weight: 0.3, required: true,  kind: command, run: "pnpm build", expectExit: 0 }
+  - { id: page-login, weight: 0.3, required: false, kind: page, case: "test-cases/login.yaml" }
+scoring:
+  passThreshold: 0.75
+  weights: { deliverable: 0.5, process: 0.3, quality: 0.2 }
+  judge:
+    judges:
+      - { model: "deepseek-v4-flash", samples: 3, temperature: 0.3, promptVersion: "r1" }
+      - { model: "claude-sonnet",      samples: 3, temperature: 0.3, promptVersion: "r1" }
+    rubric: rubrics/patch-quality.yaml
+    tolerance: 0.15
+    conservative: min

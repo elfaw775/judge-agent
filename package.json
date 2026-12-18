@@ -1,0 +1,13 @@
+{
+  "name": "judge-agent",
+  "version": "0.1.0",
+  "description": "Reproducible evaluation framework for task agents: environment, process assertions, deliverable checks, dual-model review, gated weighted scoring.",
+  "type": "module",
+  "bin": { "judge-agent": "./src/cli.ts" },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "dev": "node --experimental-strip-types src/cli.ts"
+  },
+  "engines": { "node": ">=22.18" },
+  "license": "MIT"
+}

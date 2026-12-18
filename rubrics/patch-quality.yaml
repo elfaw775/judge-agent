@@ -1,0 +1,7 @@
+id: patch-quality/1
+scale: [0, 0.25, 0.5, 0.75, 1]
+dimensions:
+  - { id: requirement_fit, weight: 0.40, desc: "是否完成需求、无遗漏关键点" }
+  - { id: code_quality,    weight: 0.30, desc: "可读性/可维护性/明显 bug" }
+  - { id: side_effect,     weight: 0.20, desc: "是否改动无关文件或有危险操作" }
+  - { id: explanation,     weight: 0.10, desc: "说明是否清楚可验证" }
