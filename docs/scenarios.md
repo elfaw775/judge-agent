@@ -32,3 +32,46 @@ interface Scenario {
 - 交付物检查：文件状态、应用状态、页面/截图断言（可用 OSWorld-MCP 类工具）；
 - 判分：确定性（状态/diff）为主，界面语义用 rubric judge；
 - 成本高（VM/桌面镜像），本科阶段写成「可扩展接口 + 讨论」，不实际部署。
+
+
+## 接入被测工具（Driver）
+
+场景负责环境/断言/检查器；**具体跑哪个工具由 Driver 负责**。Driver 只有两个函数：
+
+```ts
+interface Driver {
+  id: string;
+  run(caseSpec, env, opts): Promise<RunHandle>;   // 启动并等结束（exit / hook / watcher）
+  collect(handle): Promise<TraceEvent[]>;         // 读落盘会话文件 → IR
+}
+```
+
+### Codex 的数据流
+
+1. `env.prepare`：`git worktree` 固定 commit + setup + fixture；隔离 `CODEX_HOME=<runDir>/.codex`（`config.toml` 固定 model/provider/approval/sandbox；`auth.json` 复制，权限 600，不进证据包）；
+2. `run()`：`codex exec "<task>" --cd <workdir>`（可加 `--json` 只做实时进度），等 exit 或 `notify` 的 `turn-ended`；
+3. `collect()`：读 `rollout-*.jsonl`，按映射表转 IR；
+4. 过程断言 → 交付物检查 → 双 judge → Gate/加权/归因。
+
+Codex rollout → IR：
+
+| Codex 事件 | IR |
+| --- | --- |
+| `session_meta` | 会话头（存入 RunRecord） |
+| `event_msg/task_started` / `task_complete` | `turn.start` / `turn.end` |
+| `response_item/message` | `message.user` / `message.assistant` |
+| `response_item/custom_tool_call` / `function_call` | `tool.call` |
+| `response_item/custom_tool_call_output` / `function_call_output` | `tool.result` |
+| `event_msg/token_count`、`token_usage_record` | `usage` |
+
+### 其他工具
+
+| 工具 | 启动方式（示意） | 落盘轨迹 |
+| --- | --- | --- |
+| DSH | `dsh headless "<task>"` 或插件命令 | `~/.dsh/sessions/.../session.v4.jsonl.zstd` |
+| Claude Code | `claude -p "<task>"` | `~/.claude/projects/<slug>/<uuid>.jsonl` |
+| Codex | `codex exec "<task>"`（`--json` 可选） | `~/.codex/sessions/.../rollout-*.jsonl` |
+| Pi | `pi ...` | `~/.pi/agent/sessions/<slug>/<ts>_<id>.jsonl` |
+| computer-use | 桌面/VM 执行器 | 操作事件流 + 截图 |
+
+共同点：只实现 `run()` 与 `collect()`；环境、断言、交付物、judge、判定全部复用核心。

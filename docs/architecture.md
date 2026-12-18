@@ -97,11 +97,36 @@
 - 缺仓库/工具/凭据、setup 失败 → `BlockedError` → BLOCKED；
 - 运行结束清理 worktree，原仓库只读。
 
-### 4.2 轨迹采集
-- 统一事件：`turn.start / step.start / message.user / message.assistant / tool.call / tool.result / skill.loaded / usage / error / turn.end / step.end`；
-- DSH：多帧 zstd + JSONL（逐帧解码，见 dsh-session-pack 的 `decompressFrames`）；
-- Claude Code / Codex / Pi / computer-use：各自 adapter 映射到 IR；
-- 内存纪律：只留聚合值，原始事件按需回读磁盘。
+### 4.2 轨迹采集（单一事实来源）
+
+**判分只认落盘的会话文件**：
+
+| 工具 | 落盘会话文件 |
+| --- | --- |
+| Codex | `<CODEX_HOME>/sessions/YYYY/MM/DD/rollout-*.jsonl` |
+| Claude Code | `~/.claude/projects/<slug>/<uuid>.jsonl` |
+| DSH | `~/.dsh/sessions/<slug>/<id>/session.v4.jsonl.zstd`（多帧 zstd） |
+| Pi | `~/.pi/agent/sessions/<slug>/<ts>_<id>.jsonl` |
+
+流程：
+
+1. `Driver.run()` 在已准备环境里启动被测工具并**等它结束**：
+   - CLI 工具：等子进程 `exit`；
+   - 桌面 App / 长驻会话：等 hook 通知（Codex `config.toml` 的 `notify`，`turn-ended`）或文件 watcher 兜底；
+2. `Driver.collect()` 按 session id / 路径读落盘文件 → 归一到 IR；
+3. **不做 stdout 与文件的合并去重**；`codex exec --json` 的 stdout 仅作为可选实时通道。
+
+可选实时流（保留为扩展点，**不参与判分**）：
+
+| 用途 | 说明 |
+| --- | --- |
+| 中途超限取消 | 边读边统计步数/token，超 `limits` 直接 kill |
+| 进度显示 | 长任务给出进度 |
+| 桌面 App / 无 exit | 只能靠事件流或文件监听 |
+| 崩溃恢复 | 进程被杀时已收内容仍可分析 |
+
+统一事件 IR：`turn.start / step.start / message.user / message.assistant / tool.call / tool.result / skill.loaded / usage / error / turn.end / step.end`。
+内存纪律：只留聚合值，原始事件按需回读磁盘。
 
 ### 4.3 过程断言
 - 用例声明，评测器只执行；每项输出 `passed + evidence(seq)`；
